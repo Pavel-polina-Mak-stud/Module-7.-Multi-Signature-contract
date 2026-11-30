@@ -1,0 +1,5 @@
+# Task 7 — Shared Bakery Treasury
+
+Katniss, Peeta, and Haymitch opened a bakery and pool their money in a shared treasury. To keep any one of them from blowing the budget on a third oven, every payment needs approval from two of the three owners. For example, Peeta proposes paying the flour bill, and then he and Katniss both approve it. Either of them can withdraw their approval before the payment goes through. If Haymitch goes on vacation again or loses access to his account, Katniss and Peeta can keep paying the bills without having to pull the money out in a hurry. If two owners lose access, no new payments can go through: this version doesn’t allow owners to be replaced.
+
+Anyone can deposit ETH into the treasury. When proposing a payment, an owner specifies the amount and the supplier’s wallet address. Once two owners approve the proposal, one of the owners takes a separate step to send the payment. If there isn’t enough ETH, the proposal stays open until more funds are deposited. Once the transfer succeeds, the same proposal can’t be paid twice.
