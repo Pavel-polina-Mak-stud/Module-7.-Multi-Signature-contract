@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en-US"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bakery Treasury</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f8f2e7;color:#33251c;font:16px/1.5 system-ui}main{max-width:760px;margin:36px auto;padding:0 16px}h1,h2{line-height:1.15}section,article{background:white;border:1px solid #e6d9c8;border-radius:16px;padding:20px;margin:14px 0}article{background:#fffcf6}button,input{font:inherit;padding:9px 13px;border-radius:8px}button{background:#60402c;color:white;border:0;cursor:pointer;margin:4px 6px 4px 0}button:disabled{opacity:.45;cursor:default}input{width:100%;border:1px solid #bdae9b;margin-bottom:10px}a{color:#704323}#status{white-space:pre-wrap;overflow-wrap:anywhere}code{overflow-wrap:anywhere}
+</style>
+<main>
+<h1>Bakery Treasury</h1>
+<p>Katniss, Peeta, and Haymitch · Two approvals per payment · Base Sepolia</p>
+<section><strong id="account">Wallet disconnected</strong><p id="balance"></p>
+<button id="connect">Connect MetaMask</button><button id="refresh">Refresh</button>
+<p>To switch owners, select a different account in MetaMask, then click Connect MetaMask again.</p>
+<p id="status" role="status"></p><a id="tx" hidden target="_blank" rel="noopener">View latest transaction on BaseScan</a></section>
+<section><h2>New Payment Request</h2><form id="form">
+<label>Recipient address<input id="recipient" placeholder="0x…" required></label>
+<label>Amount (test ETH)<input id="amount" inputmode="decimal" placeholder="0.001" required></label>
+<button id="submit" disabled>Create Request</button></form></section>
+<section><h2>Payment Requests</h2><div id="list"></div></section>
+</main>
+<script type="module">
+import { BrowserProvider, Contract, formatEther, parseEther, getAddress } from '/ethers.js';
+const $=id=>document.getElementById(id);
+const address='0x331F6218a5d8e1f7C9Efa654599BE70803B62391';
+const names=['Katniss','Peeta','Haymitch'];
+const abi=[
+ 'function owners(uint256) view returns (address)',
+ 'function paymentCount() view returns (uint256)',
+ 'function payments(uint256) view returns (address recipient,uint256 amount,uint256 confirmations,bool executed)',
+ 'function confirmed(uint256,address) view returns (bool)',
+ 'function submit(address,uint256) returns (uint256)',
+ 'function confirm(uint256)','function revoke(uint256)','function execute(uint256)'
+];
+const wallet=(window.ethereum?.providers??[window.ethereum]).find(x=>x?.isMetaMask);
+let busy=false;
+const same=(a,b)=>a?.toLowerCase()===b?.toLowerCase();
+const message=s=>{$('status').textContent=s};
+async function context(){
+ if(!wallet) throw Error('Open this page in Chrome with MetaMask.');
+ if(await wallet.request({method:'eth_chainId'})!=='0x14a34') throw Error('Select Base Sepolia in MetaMask, then click Refresh.');
+ const provider=new BrowserProvider(wallet);
+ const [account]=await wallet.request({method:'eth_accounts'});
+ return {provider,account,contract:new Contract(address,abi,provider)};
+}
+function paragraph(parent, value) {const p=document.createElement('p');p.textContent=value;parent.append(p)}
+function button(parent,label,enabled,handler){
+ const b=document.createElement('button');b.textContent=label;b.disabled=!enabled;b.onclick=handler;parent.append(b);
+}
+async function render(){
+ $('submit').disabled=true;$('account').textContent='Wallet disconnected';$('balance').textContent='';
+ $('list').replaceChildren();
+ const {provider,account,contract}=await context();
+ const [balance,count,owners]=await Promise.all([provider.getBalance(address),contract.paymentCount(),Promise.all(names.map((_,i)=>contract.owners(i)))]);
+ const index=owners.findIndex(o=>same(o,account));
+ const allowed=index>=0;
+ $('account').textContent=account ? (allowed?names[index]:'Owner access required')+' · '+account : 'Wallet disconnected';
+ $('balance').textContent='Treasury balance · '+formatEther(balance)+' test ETH';
+ $('submit').disabled=!allowed;
+ if(!count) paragraph($('list'),'No payment requests yet.');
+ const first=count>20n?count-20n:0n;
+ if(first) paragraph($('list'),'Showing the latest 20 requests.');
+ for(let id=count;id>first;){
+  id--;const paymentId=id;
+  const [p,votes]=await Promise.all([contract.payments(id),Promise.all(owners.map(o=>contract.confirmed(id,o)))]);
+  const box=document.createElement('article');
+  paragraph(box,'Request #'+id+' · '+formatEther(p.amount)+' ETH · '+(p.executed?'Paid':p.confirmations>=2n?'Ready to Pay':'Awaiting Approval'));
+  paragraph(box,'Recipient · '+p.recipient);
+  paragraph(box,'Approvals · '+p.confirmations+' (2 required) · '+names.map((n,i)=>n+': '+(votes[i]?'✓':'—')).join(' · '));
+  const pending=allowed&&!p.executed;
+  button(box,'Approve',pending&&!votes[index],()=>send('confirm',[paymentId],account));
+  button(box,'Revoke Approval',pending&&votes[index],()=>send('revoke',[paymentId],account));
+  button(box,'Execute Payment',pending&&p.confirmations>=2n&&balance>=p.amount,()=>send('execute',[paymentId],account));
+  $('list').append(box);
+ }
+}
+async function update(){try{await render()}catch(e){message(e.shortMessage??e.message)}}
+async function send(method,args,expected){
+ if(busy)return;busy=true;
+ try{
+  const {provider,account,contract}=await context();
+  if(!account||!same(account,expected)) throw Error('The account changed. Click Refresh and try again.');
+  if(!(await Promise.all(names.map((_,i)=>contract.owners(i)))).some(o=>same(o,account))) throw Error('Select a treasury owner account to continue.');
+  message('Check the selected account and confirm the action in MetaMask.');
+  const signer=await provider.getSigner(account);
+  const tx=await contract.connect(signer)[method](...args);
+  $('tx').href='https://sepolia.basescan.org/tx/'+tx.hash;$('tx').hidden=false;
+  message('Transaction submitted. Waiting for confirmation…');
+  await tx.wait();
+  message('Transaction confirmed.');
+  if(method==='submit')$('form').reset();
+  await update();
+ }catch(e){message(e.shortMessage??e.message)}
+ finally{busy=false}
+}
+$('connect').onclick=async()=>{
+ try{
+  if(!wallet)throw Error('This page requires the MetaMask extension for Chrome.');
+  try{await wallet.request({method:'wallet_requestPermissions',params:[{eth_accounts:{}}]})}
+  catch(e){if(e.code!==4200&&e.code!==-32601)throw e;await wallet.request({method:'eth_requestAccounts'})}
+  message('');await update();
+ }catch(e){message(e.message)}
+};
+$('refresh').onclick=()=>{message('');update()};
+$('form').onsubmit=async e=>{
+ e.preventDefault();
+ try{
+  const {account}=await context();
+  const amount=parseEther($('amount').value.trim().replace(',','.'));
+  if(amount<=0n)throw Error('Enter an amount greater than zero.');
+  await send('submit',[getAddress($('recipient').value.trim()),amount],account);
+ }catch(e){message(e.shortMessage??e.message)}
+};
+wallet?.on('accountsChanged',()=>update());
+wallet?.on('chainChanged',()=>update());
+update();
+</script>
+</html>
