@@ -26,7 +26,7 @@ Katniss requested **0.001 test ETH** for flour. She and Peeta approved the reque
 | [Second approval](https://sepolia.basescan.org/tx/0xa24784f23268cd49dfb6b72c836972e03b518e1403cf9aaea7f62909a890c52e) | Peeta cast the second vote for request #0, meeting the two-owner threshold. |
 | [Payment executed](https://sepolia.basescan.org/tx/0x956d89957fb5bc88dbefbb66a561f1e75a336129557e6c3a1b568973a6d55632) | Peeta executed request #0. The treasury sent 0.001 test ETH to the supplier. |
 
-![Bakery app showing request #0 paid with two approvals next to Peeta's connected MetaMask account.](screenshots/request-0-paid-and-request-1-after-revoke.png)
+![Bakery app showing request #0 paid with two approvals next to Peeta's connected MetaMask account.](screenshots/bakery-app-and-wallet-after-revoke.png)
 
 *Bakery app and wallet. The app on the left shows request #0 as Paid, with approvals from Katniss and Peeta. The MetaMask panel on the right shows Peeta as the connected account. Request #1 is Ready to Pay and still awaits execution.*
 
@@ -40,5 +40,5 @@ Peeta withdrew his vote on request #1. The approval count fell from three to two
 
 | Before revocation | After revocation |
 | --- | --- |
-| ![Bakery app and MetaMask before the revocation, with all three owners approving request #1.](screenshots/request-1-before-revoke.png) | ![Bakery app and MetaMask after the revocation, with Katniss and Haymitch approving request #1.](screenshots/request-0-paid-and-request-1-after-revoke.png) |
+| ![Bakery app and MetaMask before the revocation, with all three owners approving request #1.](screenshots/bakery-app-and-wallet-before-revoke.png) | ![Bakery app and MetaMask after the revocation, with Katniss and Haymitch approving request #1.](screenshots/bakery-app-and-wallet-after-revoke.png) |
 | The bakery app shows three approvals on request #1, and Peeta's MetaMask account is connected. | Peeta's checkmark is gone. Katniss and Haymitch still have two approvals on request #1. |
